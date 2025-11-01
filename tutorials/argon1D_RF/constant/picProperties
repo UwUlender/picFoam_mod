@@ -1,0 +1,225 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  9
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      picProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// 1D Argon RF Discharge Configuration
+// =====================================
+// Geometry: 1D, interelectrode distance = 3.45 cm
+// Gas: Argon at 10 Pa, 300 K
+// RF Voltage: 100 V at 13.56 MHz on cathode
+// Species: electrons (e), argon ions (Ar+), argon neutrals (Ar, background)
+
+SolverSettings
+{
+    typeIdList                      (e Ar+);           // Active particle species
+    fieldCalculation                (e Ar+);           // Calculate fields for all species
+
+    ChargeDistribution              VolumeWeighting;   // Charge weighting to mesh
+    FieldWeigthing                  VolumeWeighting;   // Field weighting to parcels
+
+    spaceCharge                     0;                 // No additional background charge
+
+    warnCellTrajectory              0.5;               // Warn if particle crosses >50% cell
+}
+
+Diagnostics
+{
+    modelList (Composition Temperature KineticEnergy);
+
+    CompositionCoeffs
+    {
+        printNumberDensity true;
+        diagnosticControl timeStep;
+        diagnosticInterval 100;                        // Every 100 timesteps
+    }
+
+    TemperatureCoeffs
+    {
+        accountForDrift true;                          // Account for drift velocity
+    }
+}
+
+moleculeProperties
+{
+    e
+    {
+        mass                            9.109e-31;     // kg
+        diameter                        5.6358e-15;    // m (classical electron radius)
+        omega                           1;             // Viscosity index
+        charge                          -1.602176e-19; // Coulombs
+        solveMovement                   true;
+        nEquivalentParticles            1e6;           // Particles per parcel
+    }
+
+    Ar+
+    {
+        mass                            6.682e-26;     // kg (≈ 39.948 u)
+        diameter                        3.67e-10;      // m (collision diameter)
+        omega                           1;
+        charge                          1.602176e-19;  // Coulombs
+        solveMovement                   true;
+        nEquivalentParticles            1e6;
+    }
+
+    Ar
+    {
+        mass                            6.682e-26;     // kg
+        diameter                        3.67e-10;      // m
+        omega                           1;
+        charge                          0;
+        solveMovement                   false;         // Background gas is stationary
+        nEquivalentParticles            1e6;
+    }
+
+    SpeciesRelations
+    {
+        electronTypeId e;
+        species1
+        {
+            neutralTypeId Ar;
+            ionTypeId Ar+;
+        }
+    }
+}
+
+BoundaryModels
+{
+    WallReflectionModel SpecularReflection;
+
+    PatchEventModels
+    {
+        modelList ();
+    }
+
+    PatchBoundaryModels
+    {
+        modelList
+        (
+            "cathode|anode"                            // Apply to both electrodes
+            {
+                type           circuitRLC;
+                circuitRLCCoeffs
+                {
+                    EmissionModels ();                 // No secondary emission (can be added)
+
+                    // Circuit parameters
+                    R 50;                              // Resistance [Ohm]
+                    C 1e-9;                            // Capacitance [F] = 1 nF
+                    L 1e-6;                            // Inductance [H] = 1 uH
+                    V 100;                             // Voltage amplitude [V]
+
+                    // RF parameters for 13.56 MHz
+                    omega 8.52459e7;                   // Angular frequency [rad/s] = 2*pi*13.56e6
+                    phase 0;                           // Phase [rad]
+
+                    cathode                            // Powered electrode
+                    {
+                        type cathode;
+                    }
+                    anode                              // Grounded electrode
+                    {
+                        type anode;
+                    }
+                }
+            }
+        );
+    }
+}
+
+MaxwellSolver                  ElectroStatic;         // Solve Poisson equation for electric field
+
+ParticlePusher                 BorisNR;               // Non-relativistic Boris pusher
+
+ParticleMerging                none;                  // No particle merging
+
+CollisionModels
+{
+    // Background argon gas at 10 Pa, 300 K
+    BackgroundGasModel          uniformBackground;
+    BackgroundGasCoeffs
+    {
+        species                 Ar;
+        pressure                10;                    // Pascals
+        temperature             300.0;                 // Kelvin
+        nEquivalentParticles    1e6;                   // Must match species definition
+        velocity                (0 0 0);               // Stationary background
+    }
+
+    // Electron-neutral collisions (elastic, excitation, ionization)
+    ElectronNeutralCollisionModel   RelativisticElectronNeutral;
+    ElectronNeutralCollisionCoeffs
+    {
+        WeightCorrection        none;
+        CrossSectionModels
+        {
+            Ar
+            {
+                // Elastic electron-argon scattering
+                ElasticCrossSection     FixedValue;
+                ElasticFixedValueCoeffs
+                {
+                    value 5e-20;                       // m^2 (approximate)
+                }
+
+                // Excitation (optional, can be expanded)
+                ExcitationCrossSection  none;
+
+                // Ionization: e + Ar -> e + e + Ar+
+                IonizationCrossSection  FixedValue;
+                IonizationFixedValueCoeffs
+                {
+                    value 3.44e-20;                    // m^2 (approximate at ~100 eV)
+                    threshold 15.76;                   // eV (ionization potential)
+                }
+            }
+        }
+    }
+
+    // Ion-neutral collisions (elastic and charge exchange)
+    IonNeutralCollisionModel    IsotropicScattering;
+    IonNeutralCollisionCoeffs
+    {
+        WeightCorrection        none;
+        CrossSectionModels
+        {
+            Ar
+            {
+                // Elastic Ar+ - Ar collisions
+                ElasticCrossSection FixedValue;
+                ElasticFixedValueCoeffs
+                {
+                    value 4.3e-19;                     // m^2
+                }
+
+                // Charge exchange: Ar+ + Ar -> Ar + Ar+
+                ChargeExchangeCrossSection FixedValue;
+                ChargeExchangeFixedValueCoeffs
+                {
+                    value 4.3e-19;                     // m^2
+                    threshold 0;                       // No threshold
+                }
+            }
+        }
+    }
+
+    // Binary collisions between particles (optional)
+    BinaryCollisionModel        none;
+
+    // Coulomb collisions (optional, important at higher densities)
+    CoulombCollisionModel       none;
+}
+
+// ************************************************************************* //

@@ -1,0 +1,56 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  9
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      picInitialiseDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Initial particle densities
+// Use low initial density to seed the plasma
+// The discharge will develop through ionization
+numberDensities
+{
+    e           1e14;  // m^-3 - seed electron density
+    Ar+         1e14;  // m^-3 - seed ion density (quasi-neutrality)
+};
+
+// Initialize particles with Maxwellian velocity distribution
+InitializationModel Maxwellian;
+
+MaxwellianCoeffs
+{
+    e
+    {
+        driftVelocity (0 0 0);                         // No initial drift
+        thermalVelocity (593300 593300 593300);        // v_th for T_e ≈ 1 eV
+                                                       // v_th = sqrt(2*k_B*T/m_e)
+                                                       // = sqrt(2*1.602e-19*1/9.109e-31)
+                                                       // ≈ 593,300 m/s
+    }
+    Ar+
+    {
+        driftVelocity (0 0 0);                         // No initial drift
+        thermalVelocity (310 310 310);                 // v_th for T_i ≈ 0.03 eV (300 K)
+                                                       // v_th = sqrt(2*k_B*T/m_i)
+                                                       // = sqrt(2*1.602e-19*0.03/6.682e-26)
+                                                       // ≈ 310 m/s
+    }
+}
+
+// Solver settings
+solveMaxwellEquations       true;   // Solve for initial electric field
+initalizeLeapFrog           false;  // Don't use leap-frog initialization
+clearParticles              true;   // Clear any existing particles
+initalizeCollisionModels    false;  // Don't initialize collision models
+
+// ************************************************************************* //

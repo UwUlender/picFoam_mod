@@ -1,0 +1,51 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  9
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// 1D Argon RF Discharge at 13.56 MHz
+// RF period: ~73.75 ns
+// Timestep: 5 ps (provides ~14,750 steps per RF period)
+
+application     picFoam;
+
+startFrom       latestTime;
+
+startTime       0;
+
+stopAt          endTime;
+
+endTime         1e-5;  // 10 microseconds (~135 RF periods)
+
+deltaT          5e-12; // 5 picoseconds
+
+writeControl    runTime;
+
+writeInterval   1e-8;  // 10 nanoseconds (write every ~0.14 RF periods)
+
+purgeWrite      0;
+
+writeFormat     ascii;
+
+writePrecision  6;
+
+writeCompression off;
+
+timeFormat      general;
+
+timePrecision   10;
+
+runTimeModifiable true;
+
+// ************************************************************************* //
